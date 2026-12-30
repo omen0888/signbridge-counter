@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SignBridge Counter — order by signing</title>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
+main{max-width:880px;margin:auto;padding:20px}h1{margin:.2em 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.card{background:#1e293b;border-radius:16px;padding:16px}
+video{width:100%;border-radius:12px;background:#000;aspect-ratio:4/3;object-fit:cover}
+button{background:#38bdf8;border:0;border-radius:10px;padding:12px 18px;font-weight:800;cursor:pointer;margin:4px 4px 4px 0}
+button.alt{background:#334155;color:#fff}button:disabled{opacity:.45}
+#transcript{font-size:26px;min-height:64px;background:#020617;border-radius:12px;padding:14px}
+#status{color:#fbbf24;min-height:24px}.phrase{background:#164e63;color:#fff}
+li{margin:6px 0}.small{opacity:.8;font-size:14px;line-height:1.5}</style></head><body>
+<main><h1>🤟 SignBridge Counter</h1>
+<p class="small">A shop-counter kiosk for Deaf customers: sign to the camera, IRIS 5
+(via the Sign-Speak API) turns ASL into English text for staff, staff reply with
+one-tap spoken phrases. Built for the Sign-Speak IRIS 5 Hackathon.</p>
+<div class="grid">
+<section class="card"><h2>1 · Sign to the camera</h2>
+<video id="cam" autoplay muted playsinline></video>
+<div><button id="camBtn">Enable camera</button>
+<button id="recBtn" disabled>● Record signing</button></div>
+<p id="status">Camera is off. Nothing is recorded or sent until you tap Record.</p></section>
+<section class="card"><h2>2 · What staff read</h2>
+<div id="transcript">— transcript appears here —</div>
+<h3>Staff quick replies (spoken aloud)</h3><div id="phrases"></div>
+<h3>Order board</h3><ul id="orders"></ul>
+<button class="alt" id="addOrder">Add transcript to order board</button></section>
+</div>
+<p class="small"><b>How it works:</b> your clip goes to the local SignBridge server, which
+calls the Sign-Speak API (IRIS 5, model iris.5.glance) with the key held server-side.
+If the API is unreachable or returns no text, this page shows an honest error —
+it never fakes a transcript.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);let stream=null,rec=null,chunks=[];
+const PHRASES=["Hello! How can I help you?","Would you like anything else?",
+ "That will be ready in five minutes.","Please pay at the counter.","Thank you, see you again!"];
+PHRASES.forEach(p=>{const b=document.createElement('button');b.className='phrase';b.textContent=p;
+ b.onclick=()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(p));};
+ $('phrases').appendChild(b);});
+$('camBtn').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+ $('cam').srcObject=stream;$('recBtn').disabled=false;$('status').textContent='Camera on (local preview only).';
+ }catch(e){$('status').textContent='Camera permission denied/unavailable: '+e.name;}};
+$('recBtn').onclick=()=>{if(rec&&rec.state==='recording'){rec.stop();return;}
+ chunks=[];rec=new MediaRecorder(stream);
+ rec.ondataavailable=e=>chunks.push(e.data);
+ rec.onstop=async()=>{$('recBtn').textContent='● Record signing';
+   const blob=new Blob(chunks,{type:rec.mimeType});
+   $('status').textContent='Clip captured ('+Math.round(blob.size/1024)+' KB). Sending to Sign-Speak adapter…';
+   try{const r=await fetch('/transcribe',{method:'POST',body:blob,headers:{'Content-Type':blob.type||'video/webm'}});
+     const j=await r.json();
+     if(r.ok){$('transcript').textContent=j.text;$('status').textContent='Transcribed by Sign-Speak API.';}
+     else{$('status').textContent='Adapter: '+(j.error||r.status)+' — no transcript was faked.';}
+   }catch(e){$('status').textContent='No local server/adapter reachable — run server.py. Nothing was sent anywhere.';}};
+ rec.start();$('recBtn').textContent='■ Stop & transcribe';$('status').textContent='Recording… sign now.';};
+$('addOrder').onclick=()=>{const t=$('transcript').textContent.trim();
+ if(!t||t.startsWith('—')){$('status').textContent='No transcript to add yet.';return;}
+ const li=document.createElement('li');li.textContent=new Date().toLocaleTimeString()+' — '+t;
+ $('orders').appendChild(li);};
+</script></body></html>
