@@ -15,7 +15,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import html, json, os, re, subprocess, urllib.request
-          from adapter import translate_video_file
+          from adapter import transcribe_clip
           assert os.environ.get('SIGN_SPEAK_API_KEY'), 'SSK secret is empty'
           print('SSK_PRESENT=true')
           req=urllib.request.Request('https://www.sign-speak.com/hackathon',headers={'User-Agent':'Mozilla/5.0'})
@@ -41,11 +41,12 @@ jobs:
               dur=0; print('DURATION_UNKNOWN='+str(e))
           print('SAMPLE_DURATION_SECONDS='+str(dur))
           path='sample.mp4'
-          if dur>55:
-              subprocess.check_call(['ffmpeg','-y','-v','error','-i','sample.mp4','-t','30','-c:v','libx264','-c:a','aac','sample-30s.mp4'])
-              path='sample-30s.mp4'; print('TRIMMED_TO_30S=true')
-          result=translate_video_file(path,'sample.mp4')
+          if dur>55 or os.path.getsize(path)>8000000:
+              subprocess.check_call(['ffmpeg','-y','-v','error','-i','sample.mp4','-t','30','-vf','scale=min(1280\\,iw):-2','-c:v','libx264','-crf','28','-c:a','aac','sample-30s.mp4'])
+              path='sample-30s.mp4'; print('PREPARED_BYTES='+str(os.path.getsize(path)))
+          with open(path,'rb') as f: data=f.read()
+          result=transcribe_clip(data,'video/mp4')
           print('RESULT_JSON='+json.dumps(result,ensure_ascii=False))
           print('TRANSLATION_ID='+str(result.get('id')))
-          print('TRANSCRIPT='+str(result.get('transcript')))
+          print('TRANSCRIPT='+str(result.get('text')))
           PY
