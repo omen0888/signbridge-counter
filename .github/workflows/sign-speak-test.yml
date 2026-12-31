@@ -29,7 +29,7 @@ jobs:
           subprocess.check_call(['ffmpeg','-y','-v','error','-i','sample.mp4','-t','30','-vf','scale=min(1280\\,iw):-2','-c:v','libx264','-crf','28','-c:a','aac','sample-30s.mp4'])
           print('PREPARED_BYTES='+str(os.path.getsize('sample-30s.mp4')))
           with open('sample-30s.mp4','rb') as f: data=f.read()
-          result=transcribe_clip(data,'video/mp4')
+          result=transcribe_clip(data,mime_type='video/mp4')
           print('RESULT_JSON='+json.dumps(result,ensure_ascii=False))
           print('TRANSLATION_ID='+str(result.get('id')))
           print('TRANSCRIPT='+str(result.get('text')))
